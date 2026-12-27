@@ -63,7 +63,19 @@ async function handleAuthSubmit(ev) {
 
   msgEl.textContent = '';
   btn.disabled = true;
+  const rememberEl = document.getElementById('auth-remember');
+  const shouldRemember = !rememberEl || rememberEl.checked;
   try {
+    if (firebase.auth && firebase.auth.Auth && firebase.auth.Auth.Persistence) {
+      await fbAuth.setPersistence(
+        shouldRemember ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION
+      );
+    }
+    if (shouldRemember) {
+      localStorage.setItem('cf_saved_email', emailRaw);
+    } else {
+      localStorage.removeItem('cf_saved_email');
+    }
     if (authMode === 'signup') {
       const cred = await fbAuth.createUserWithEmailAndPassword(email, pass);
       if (name && cred.user) {
@@ -268,6 +280,7 @@ function loadState() {
 }
 
 let state = loadState();
+state.pinEnabled = false;
 let deferredPrompt = null;
 let pinBuffer = '';
 let confettiParticles = [];
@@ -363,7 +376,8 @@ function hashPin(pin) {
   return String(h >>> 0);
 }
 
-function openPinLockIfNeeded() {
+function openPinLockIfNeeded() { return;
+function _unusedOpenPinLock() {
   if (state.pinEnabled && state.pinHash) {
     pinBuffer = '';
     updatePinDots();
@@ -1030,7 +1044,11 @@ setTimeout(closeSplash, 2500);
 document.addEventListener('DOMContentLoaded', () => {
   try {
     runSplashCanvas();
-    openPinLockIfNeeded();
+    const savedEmail = localStorage.getItem('cf_saved_email');
+    const emailInput = document.getElementById('auth-email');
+    if (savedEmail && emailInput) emailInput.value = savedEmail;
+    const bioEl = document.getElementById('bio-enabled');
+    if (bioEl) bioEl.checked = localStorage.getItem('cf_bio_enabled') === '1';
 
     ['income-15', 'income-30', 'income-extra'].forEach((id, idx) => {
       const key = idx === 0 ? 'income15' : (idx === 1 ? 'income30' : 'incomeExtra');
@@ -1109,3 +1127,21 @@ document.addEventListener('DOMContentLoaded', () => {
     closeSplash();
   }
 });
+
+
+async function toggleBiometricPref() {
+  const el = document.getElementById('bio-enabled');
+  if (!el) return;
+  if (el.checked) {
+    if (!window.PublicKeyCredential) {
+      el.checked = false;
+      showToast('Este aparelho/navegador não suporta digital.');
+      return;
+    }
+    localStorage.setItem('cf_bio_enabled', '1');
+    showToast('Preferência de digital ativada.');
+  } else {
+    localStorage.removeItem('cf_bio_enabled');
+    showToast('Digital desativada.');
+  }
+}
